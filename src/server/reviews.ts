@@ -152,7 +152,7 @@ export function createReview(input: NewReview): Feedback {
     };
     db.feedback.unshift(fb);
     const room = db.rooms.find((r) => r.id === fb.roomId);
-    notify(db, 'messaggio_ospite', `${'★'.repeat(fb.rating)} Nuova recensione${room ? ` · camera ${room.number}` : ''}`, `${fb.name}: ${fb.comment.slice(0, 140)}${verified ? '' : ' · da approvare'}`, '/admin/marketing?tab=recensioni');
+    notify(db, 'messaggio_ospite', `${'★'.repeat(fb.rating)} Nuova recensione${room ? ` · camera ${room.number}` : ''}`, `${fb.name}: ${fb.comment.slice(0, 140)}${verified ? '' : ' · da approvare'}`, '/admin/marketing?tab=recensioni', { text: fb.comment, lang: fb.lang });
     audit(db, verified ? 'Ospite' : 'Sito web', 'review', 'feedback', fb.id, `${fb.rating}/5${room ? ` camera ${room.number}` : ''}${verified ? ' (verificata)' : ' (da approvare)'}`);
     return fb;
   });
@@ -167,7 +167,7 @@ export function addReply(reviewId: string, reply: Omit<ReviewReply, 'id' | 'crea
     const rep: ReviewReply = { ...reply, id: newId('rp-'), createdAt: new Date().toISOString(), translations: {} };
     f.replies = [...(f.replies ?? []), rep];
     audit(db, actor, 'review_reply', 'feedback', f.id, `${reply.author === 'hotel' ? 'Risposta struttura' : 'Risposta ospite'}: ${reply.text.slice(0, 80)}`);
-    if (reply.author === 'guest') notify(db, 'messaggio_ospite', 'Nuova risposta a una recensione', `${reply.name}: ${reply.text.slice(0, 140)}`, '/admin/marketing?tab=recensioni');
+    if (reply.author === 'guest') notify(db, 'messaggio_ospite', 'Nuova risposta a una recensione', `${reply.name}: ${reply.text.slice(0, 140)}`, '/admin/marketing?tab=recensioni', { text: reply.text, lang: reply.lang });
     return rep;
   });
   translateReviewLater(reviewId);

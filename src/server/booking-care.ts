@@ -315,7 +315,7 @@ export function proposeDates(bookingId: string, by: 'hotel' | 'guest', actor: st
       if (b.guest.email) queueEmail(db, 'richiesta_modifica', b.guest.email, { booking: b, room: roomOf(db, b), extra: { checkIn: o.checkIn, checkOut: o.checkOut, total, message: req.note || undefined } });
       audit(db, actor, 'change_proposed', 'booking', b.id, `${b.code} · proposte nuove date ${when} · ${euro(total)}`);
     } else {
-      notify(db, 'messaggio_ospite', `Richiesta cambio date · ${b.code}`, `${guestName(b)} chiede ${when} (ora ${fmtDate(b.checkIn)} → ${fmtDate(b.checkOut)}) · nuovo totale ${euro(total)}${req.note ? `\n«${req.note.slice(0, 160)}»` : ''}`, `/admin/prenotazioni?id=${b.id}`);
+      notify(db, 'messaggio_ospite', `Richiesta cambio date · ${b.code}`, `${guestName(b)} chiede ${when} (ora ${fmtDate(b.checkIn)} → ${fmtDate(b.checkOut)}) · nuovo totale ${euro(total)}${req.note ? `\n«${req.note.slice(0, 160)}»` : ''}`, `/admin/prenotazioni?id=${b.id}`, req.note ? { text: req.note, lang: b.guest.lang } : undefined);
       audit(db, 'Ospite', 'change_requested', 'booking', b.id, `${b.code} · chieste nuove date ${when}`);
     }
     return req;
@@ -331,7 +331,7 @@ export function askFreeCancel(bookingId: string, note: string): ChangeRequest {
     const req: ChangeRequest = { id: newId('chg-'), kind: 'free_cancel', by: 'guest', checkIn: b.checkIn, checkOut: b.checkOut, roomId: b.roomId, total: b.total, note: note.slice(0, 800), at: now, status: 'pending', answeredAt: null };
     b.changeRequest = req;
     b.updatedAt = now;
-    notify(db, 'messaggio_ospite', `Richiesta di cancellazione gratuita · ${b.code}`, `${guestName(b)} · ${fmtDate(b.checkIn)} → ${fmtDate(b.checkOut)} · pagato ${euro(b.amountPaid)}${req.note ? `\n«${req.note.slice(0, 160)}»` : ''}`, `/admin/prenotazioni?id=${b.id}`);
+    notify(db, 'messaggio_ospite', `Richiesta di cancellazione gratuita · ${b.code}`, `${guestName(b)} · ${fmtDate(b.checkIn)} → ${fmtDate(b.checkOut)} · pagato ${euro(b.amountPaid)}${req.note ? `\n«${req.note.slice(0, 160)}»` : ''}`, `/admin/prenotazioni?id=${b.id}`, req.note ? { text: req.note, lang: b.guest.lang } : undefined);
     audit(db, 'Ospite', 'free_cancel_requested', 'booking', b.id, `${b.code} · chiesta la cancellazione gratuita`);
     return req;
   });
@@ -359,7 +359,7 @@ export async function answerChange(bookingId: string, by: 'hotel' | 'guest', acc
     if (!accept) {
       x.changeRequest = { ...r, status: 'refused', answeredAt: now, answer: answer.slice(0, 800) };
       if (by === 'hotel' && x.guest.email) queueEmail(d, 'risposta_modifica', x.guest.email, { booking: x, room: roomOf(d, x), extra: { kind: r.kind, message: answer || undefined } });
-      if (by === 'guest') notify(d, 'messaggio_ospite', `Proposta rifiutata · ${x.code}`, `${guestName(x)} non accetta le nuove date ${fmtDate(r.checkIn)} → ${fmtDate(r.checkOut)}: la prenotazione resta com’era.${answer ? `\n«${answer.slice(0, 160)}»` : ''}`, `/admin/prenotazioni?id=${x.id}`);
+      if (by === 'guest') notify(d, 'messaggio_ospite', `Proposta rifiutata · ${x.code}`, `${guestName(x)} non accetta le nuove date ${fmtDate(r.checkIn)} → ${fmtDate(r.checkOut)}: la prenotazione resta com’era.${answer ? `\n«${answer.slice(0, 160)}»` : ''}`, `/admin/prenotazioni?id=${x.id}`, answer ? { text: answer, lang: x.guest.lang } : undefined);
       audit(d, actor, 'change_refused', 'booking', x.id, `${x.code} · ${r.kind === 'free_cancel' ? 'cancellazione gratuita' : 'nuove date'} rifiutata`);
       return { kind: r.kind, accepted: false, refunded: 0, problems: [] as string[] };
     }
@@ -443,7 +443,7 @@ export function postMessage(bookingId: string, sender: 'guest' | 'hotel', body: 
       for (const x of db.messages) if (x.bookingId === b.id && (x.sender ?? 'guest') === 'guest') x.read = true;
       audit(db, actor, 'guest_message', 'booking', b.id, `${b.code} · messaggio all’ospite`);
     } else {
-      notify(db, 'messaggio_ospite', `Messaggio · ${b.code}`, `${guestName(b)}: ${text.slice(0, 200)}`, `/admin/prenotazioni?id=${b.id}`);
+      notify(db, 'messaggio_ospite', `Messaggio · ${b.code}`, `${guestName(b)}: ${text.slice(0, 200)}`, `/admin/prenotazioni?id=${b.id}`, { text, lang: b.guest.lang });
     }
     return m;
   });

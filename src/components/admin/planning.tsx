@@ -60,7 +60,8 @@ export function PlanningBoard({ rooms, bookings, blocks, today, initialMonth, in
 
   return (
     <div>
-      <StickyBar className="mb-3">
+      {/* on a phone the bar scrolls away with the page: the grid scrolls by itself and needs the whole screen */}
+      <StickyBar className="mb-3 max-md:static">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className={cn('flex items-center gap-1.5 rounded-full border border-line bg-white p-1 sm:self-start', view === 'booking' && 'invisible')}>
           <button type="button" onClick={() => setMonth(addMonths(month, -1))} aria-label="Mese precedente" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-navy hover:bg-sand-2 active:scale-90">
@@ -203,7 +204,7 @@ function SheetGrid({ month, today, rooms, bookings, blocks, showCancelled, sel, 
   }, [rooms, bookings, blocks, start, end, days.length, showCancelled]);
 
   return (
-    <div ref={scroller} className="thin-scroll relative max-h-[calc(100svh-17rem)] overflow-auto rounded-2xl border border-line bg-white" style={{ ['--day' as string]: '42px', ['--room' as string]: 'clamp(92px, 16vw, 168px)' }} role="grid" aria-label={`Planning ${monthName(month)}`}>
+    <div ref={scroller} className="thin-scroll relative isolate max-h-[calc(100svh-17rem)] overflow-auto rounded-2xl border border-line bg-white" style={{ ['--day' as string]: '42px', ['--room' as string]: 'clamp(92px, 16vw, 168px)' }} role="grid" aria-label={`Planning ${monthName(month)}`}>
       <div className="grid w-max min-w-full" style={{ gridTemplateColumns: `var(--room) repeat(${days.length}, var(--day))`, gridTemplateRows: `56px repeat(${Math.max(rooms.length, 1)}, 52px)` }}>
         {/* corner */}
         <div className="sticky left-0 top-0 z-30 flex items-end border-b border-r border-line bg-ivory px-3 pb-2 shadow-[8px_0_14px_-10px_rgba(16,40,61,0.35)] text-[0.62rem] font-semibold uppercase tracking-[0.16em] text-mist" style={{ gridColumn: 1, gridRow: 1 }}>

@@ -1,7 +1,7 @@
 import 'server-only';
 import { emailTransport } from './integrations';
 import { sendEmail } from './email/transport';
-import type { AppNotification, Booking, DB, EmailTemplate, NotificationType, OutboxEmail } from '@/lib/types';
+import type { AppNotification, Booking, DB, EmailTemplate, Locale, NotificationType, OutboxEmail } from '@/lib/types';
 import { afterCommit, mutate, newId } from './db/store';
 import { NOTICE_HEADING, renderEmail, type EmailContext } from './email/templates';
 import { escapeHtml, sendMessage, telegramConfigured, type InlineButton } from './telegram/api';
@@ -87,12 +87,31 @@ function panelButton(href: string | null): InlineButton[][] | undefined {
   return [[{ text: href.startsWith('/admin/prenotazioni') ? '📋 Apri la prenotazione nel pannello' : '📋 Apri nel pannello', url: `${base}${href}` }]];
 }
 
+/** Words a guest wrote, in the language they wrote them (lang: the language of their booking or page, a hint). */
+export interface GuestWords {
+  text: string;
+  lang?: Locale | null;
+}
+
+/** The Italian translation under a Telegram notice ("" when it is Italian already or no translator answers). */
+async function italianBlock(words: GuestWords): Promise<string> {
+  try {
+    const { italianForOwner } = await import('./ai/italian');
+    const it = await italianForOwner(words.text, words.lang);
+    if (!it) return '';
+    return `\n\n🇮🇹 <b>In italiano</b>${it.from ? ` <i>(${escapeHtml(it.from)})</i>` : ''}:\n${escapeHtml(it.text.slice(0, 1500))}`;
+  } catch (e) {
+    console.warn('[traduzione ospite]', (e as Error).message.slice(0, 160));
+    return '';
+  }
+}
+
 /**
  * Records an in-panel notification and, if enabled and configured, forwards it to every
  * linked Telegram chat after the database write succeeded. A booking notice (new, cancelled,
  * not paid) also goes by e-mail to the hotel's own address (see mailHotel).
  */
-export function notify(db: DB, type: NotificationType, title: string, body: string, href: string | null = null): AppNotification {
+export function notify(db: DB, type: NotificationType, title: string, body: string, href: string | null = null, guest?: GuestWords): AppNotification {
   // a type added after the settings were saved starts switched on
   const enabled = db.settings.notifications[type] ?? true;
   const configured = telegramConfigured() && db.telegram.linkedChats.length > 0;
@@ -112,9 +131,12 @@ export function notify(db: DB, type: NotificationType, title: string, body: stri
   mailHotel(db, type, title, body, href, booking);
   if (enabled && configured) {
     const chats = db.telegram.linkedChats.map((c) => c.chatId);
-    const text = booking && !booking.demo ? bookingText(db, type, title, body, booking) : `${ICON[type]} <b>${escapeHtml(title)}</b>\n${escapeHtml(body)}`;
+    let text = booking && !booking.demo ? bookingText(db, type, title, body, booking) : `${ICON[type]} <b>${escapeHtml(title)}</b>\n${escapeHtml(body)}`;
     const buttons = panelButton(href);
+    // what the guest wrote (a message, a request, a review, the notes of a new booking), also in Italian
+    const words = guest ?? (booking && type === 'nuova_prenotazione' && booking.specialRequests?.trim() ? { text: booking.specialRequests, lang: booking.guest.lang } : undefined);
     afterCommit(async () => {
+      if (words?.text.trim()) text += await italianBlock(words);
       let status: AppNotification['telegram'] = 'inviato';
       for (const chat of chats) {
         try {

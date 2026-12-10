@@ -173,7 +173,8 @@ Trasy z hotelu do miejsc (pieszo do ~1,8 km, dalej samochodem, do Bonifacio z pr
 3. *Automazioni → Genera codice*, w Telegramie wyślij do bota `/collega 123456`. Tylko połączone czaty mogą używać bota.
 4. Wiadomości głosowe: działają same po podłączeniu Groq (4.1) — bot odpisuje „🎙 Ho capito: …” i wykonuje polecenie. Alternatywa bez chmury: lokalny faster-whisper → `WHISPER_URL`.
 5. **Ta sama rozmowa co w panelu**: wiadomości z Telegrama widać w czacie asystenta w panelu (z ikonką Telegram) i odwrotnie; potwierdzenie można kliknąć w dowolnym miejscu.
-6. Przykłady: „LA-7Q24N ha pagato 200 euro in contanti” (lub „con carta”), „camera 101 a 85 euro, 80 in contanti”, „scrivi ai clienti tedeschi che a dicembre siamo aperti”, „manda un’email a Giulia Rossi: la camera è pronta dalle 12” — asystent przygotowuje e-mail, pokazuje do kogo i w jakich językach, a wysyła dopiero po „Conferma”.
+6. **Wiadomości gości po włosku**: gdy gość pisze w innym języku (formularz kontaktowy, wiadomość z obszaru gościa, prośba o zmianę dat / bezpłatne anulowanie, opinia, uwagi do nowej rezerwacji), powiadomienie na Telegramie ma oryginał, a pod nim „🇮🇹 In italiano (dal polacco): …”. Tłumaczy AI (4.1; każdy język) albo MyMemory (EN/PL/DE/FR/ES); tekst po włosku zostaje bez zmian. Gdy tłumacz nie odpowie w 8 s, powiadomienie idzie z samym oryginałem.
+7. Przykłady: „LA-7Q24N ha pagato 200 euro in contanti” (lub „con carta”), „camera 101 a 85 euro, 80 in contanti”, „scrivi ai clienti tedeschi che a dicembre siamo aperti”, „manda un’email a Giulia Rossi: la camera è pronta dalle 12” — asystent przygotowuje e-mail, pokazuje do kogo i w jakich językach, a wysyła dopiero po „Conferma”.
 
 ### 4.6 Pozostałe
 

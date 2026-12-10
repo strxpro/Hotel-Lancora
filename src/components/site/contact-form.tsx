@@ -5,7 +5,7 @@ import { useI18n } from './providers';
 import { sendContact } from '@/app/[locale]/contatti/actions';
 
 export function ContactForm() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [state, setState] = useState<'idle' | 'sent'>('idle');
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -48,6 +48,7 @@ export function ContactForm() {
         <textarea name="message" required minLength={5} maxLength={2000} rows={6} className="field resize-y" />
       </label>
       <input name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
+      <input type="hidden" name="lang" value={locale} />
       {error && <p className="text-sm text-terracotta sm:col-span-2">{error}</p>}
       <div className="sm:col-span-2">
         <button type="submit" disabled={pending} className="btn btn-navy">
