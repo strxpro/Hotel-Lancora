@@ -12,6 +12,8 @@ import { pendingCharges } from '@/server/payments/charge-later';
 import { chargeLaterRule } from '@/lib/charge-later';
 import { payoutInfo } from '@/server/payments/payout';
 import { PayoutCard } from '@/components/admin/payout-card';
+import { stripePayments } from '@/server/payments/stripe-payments';
+import { StripePaymentsCard } from '@/components/admin/stripe-payments';
 
 export const metadata = { title: 'Pagamenti' };
 
@@ -42,7 +44,8 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   const notice = sp.stripe ? NOTICE[sp.stripe] : null;
   const c = db.settings.stripeConnect;
   // the next payout to the bank, with its day (Stripe's own numbers, cached a few minutes)
-  const payout = stripeMode() !== 'off' || c.simulated ? await payoutInfo(db) : null;
+  // Stripe's own numbers (next payout) and what it really received (read in parallel, a few seconds at most)
+  const [payout, fromStripe] = await Promise.all([stripeMode() !== 'off' || c.simulated ? payoutInfo(db) : null, stripePayments(db)]);
   const payments = [...db.payments].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 500);
   return (
     <div>
@@ -88,6 +91,8 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
           }}
         />
       </div>
+      {/* the card payments Stripe received, each with its booking (or a warning when it has none) */}
+      {fromStripe && <StripePaymentsCard data={fromStripe} />}
       {/* "paga dopo": the cards to charge before arrival, with the button to charge now */}
       <PendingCharges rows={pendingCharges()} today={today} enabled={chargeLaterRule(db.settings.payments).enabled} cardsOn={stripeMode() !== 'off'} />
       <div className="mt-4">

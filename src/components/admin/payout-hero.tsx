@@ -134,8 +134,8 @@ export function PayoutHero({ view: v, link }: { view: PayoutView; link: boolean 
             {v.stats && (
               <dl className="grid shrink-0 grid-cols-3 gap-2 text-center lg:w-[24rem]">
                 {v.stats.map(([k, val]) => (
-                  <div key={k} className="min-w-0 rounded-2xl bg-white/80 px-2 py-2.5 ring-1 ring-line">
-                    <dt className="truncate text-[0.56rem] font-semibold uppercase tracking-[0.14em] text-mist">{k}</dt>
+                  <div key={k} className="flex min-w-0 flex-col justify-between rounded-2xl bg-white/80 px-2 py-2.5 ring-1 ring-line">
+                    <dt className="text-[0.54rem] font-semibold uppercase leading-snug tracking-[0.1em] text-mist [overflow-wrap:anywhere] sm:text-[0.56rem] sm:tracking-[0.14em]">{k}</dt>
                     <dd className="mt-1 truncate text-[0.8rem] font-semibold text-navy">{val}</dd>
                   </div>
                 ))}

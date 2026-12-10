@@ -108,5 +108,6 @@ test('a message from the contact page shows the latest booking of whoever wrote'
   });
   assert.match(guestBookingLine(readDb(), 'marco@ferrari-mail.it'), /email di conferma NON partita$/);
   // somebody without bookings
-  assert.equal(guestBookingLine(readDb(), 'nessuno@ferrari-mail.it'), '');
+  // whoever has no booking at all is flagged ("I paid but…" from someone the site never saw)
+  assert.equal(guestBookingLine(readDb(), 'nessuno@ferrari-mail.it'), '\nNessuna prenotazione sul sito con questa email');
 });

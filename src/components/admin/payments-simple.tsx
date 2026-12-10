@@ -55,8 +55,9 @@ export function MoneyHero({ monthLabel, month, today, due, cashDue, byCard, byCa
               { l: 'Da incassare', v: due },
               { l: 'Contanti attesi', v: cashDue },
             ].map((s, i) => (
-              <motion.div key={s.l} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 + i * 0.1, duration: 0.6, ease: EASE }} className="min-w-0 rounded-2xl bg-white/[0.06] px-3 py-3 ring-1 ring-white/10">
-                <p className="truncate text-[0.58rem] font-semibold uppercase tracking-[0.14em] text-ivory/50">{s.l}</p>
+              <motion.div key={s.l} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 + i * 0.1, duration: 0.6, ease: EASE }} className="flex min-w-0 flex-col justify-between rounded-2xl bg-white/[0.06] px-3 py-3 ring-1 ring-white/10">
+                {/* on a phone the label goes on two lines rather than being cut ("DA INCASS…") */}
+                <p className="text-[0.55rem] font-semibold uppercase leading-snug tracking-[0.1em] text-ivory/50 [overflow-wrap:anywhere] sm:text-[0.58rem] sm:tracking-[0.14em]">{s.l}</p>
                 <p className="serif mt-1 truncate text-[clamp(1.05rem,1.6vw,1.4rem)] leading-none">
                   <CountUp value={Math.round(s.v)} delay={0.15 + i * 0.06} />
                 </p>
@@ -65,7 +66,9 @@ export function MoneyHero({ monthLabel, month, today, due, cashDue, byCard, byCa
           </div>
         </div>
         <div>
-          <div className="flex h-36 items-end gap-1.5" role="img" aria-label="Incassi degli ultimi 14 giorni">
+          <div className="relative flex h-24 items-end gap-1.5 lg:h-36" role="img" aria-label="Incassi degli ultimi 14 giorni">
+            {/* nothing in two weeks: say it, instead of an empty dark box */}
+            {days.every((d) => !d.amount) && <p className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-xs text-ivory/45">Nessun incasso negli ultimi 14 giorni</p>}
             {days.map((d, i) => (
               <div key={d.date} className="group relative flex h-full flex-1 flex-col justify-end" title={`${d.label}: ${money(d.amount, 'it', 2)}`}>
                 <motion.div initial={{ height: 0 }} animate={{ height: `${Math.max(d.amount ? 6 : 2, (d.amount / max) * 100)}%` }} transition={{ delay: 0.4 + i * 0.045, duration: 0.9, ease: [0.16, 1, 0.3, 1] }} className={cn('w-full rounded-t-md transition-colors', i === days.length - 1 ? 'bg-gold' : d.amount ? 'bg-ivory/70 group-hover:bg-ivory' : 'bg-white/15')} />

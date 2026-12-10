@@ -306,7 +306,8 @@ const CONFIRMATION: Record<OutboxEmail['status'], string> = { sent: 'inviata', f
 export function guestBookingLine(db: DB, email: string): string {
   const mail = email.trim().toLowerCase();
   const b = db.bookings.filter((x) => !x.demo && x.guest.email.trim().toLowerCase() === mail).sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0];
-  if (!b) return '';
+  // someone writing "I paid, no confirmation" with no booking at all: the owner sees it at once
+  if (!b) return '\nNessuna prenotazione sul sito con questa email';
   const status = b.status === 'confirmed' ? 'confermata' : b.status === 'pending_payment' ? 'in attesa del pagamento' : 'annullata';
   const paid = b.amountPaid > 0 ? ` · pagati ${money(b.amountPaid, 'it', 2)}` : '';
   const sent = db.outbox.find((e) => e.bookingId === b.id && e.template === 'conferma');
