@@ -4,7 +4,7 @@ import type { Booking, BookingSource, DB, Payment, PaymentProvider } from '@/lib
 import { amountDueNow, findPromo, isBookingActive, isPubliclyBookable, quoteStay, roomConflicts, round2, stayCashPercent } from '@/lib/availability';
 import { addDays, diffDays, fmtDate, isValidISODate, todayISO } from '@/lib/dates';
 import { afterCommit, mutate, newId, newToken, readDb } from './db/store';
-import { audit, guestName, notify, queueEmail } from './events';
+import { audit, guestName, notify, queueEmail, retryEmails } from './events';
 import { notti, ospiti } from '@/lib/utils';
 import { onlinePeriods, onlineRoom } from '@/lib/online-price';
 import { chargeDay, chargeLaterRule, itOn } from '@/lib/charge-later';
@@ -562,11 +562,14 @@ const sweeper = globalThis as typeof globalThis & { __lancoraHoldTimer?: ReturnT
 /** Frees expired holds at the right minute instead of whenever someone next opens a page. */
 export function startHoldSweeper() {
   if (sweeper.__lancoraHoldTimer) return;
-  // Stripe is asked first about the holds that opened a payment page (payments/hold-check.ts)
+  // Stripe is asked first about the holds that opened a payment page (payments/hold-check.ts);
+  // the e-mails that did not go out are tried again in the same minute (what /api/cron/minute does online)
   const run = () =>
     void import('./payments/hold-check')
       .then((m) => m.sweepHolds())
-      .catch((e) => console.error('[prenotazioni] rilascio blocchi scaduti:', (e as Error).message));
+      .catch((e) => console.error('[prenotazioni] rilascio blocchi scaduti:', (e as Error).message))
+      .then(() => retryEmails())
+      .catch((e) => console.error('[email] nuovi tentativi:', (e as Error).message));
   sweeper.__lancoraHoldTimer = setInterval(run, 60_000);
   sweeper.__lancoraHoldTimer.unref?.();
   setTimeout(run, 5_000).unref?.();
