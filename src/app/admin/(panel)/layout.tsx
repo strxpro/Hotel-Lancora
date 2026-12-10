@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { requirePageUser } from '@/server/auth/guard';
 import { readDb } from '@/server/db/store';
-import { releaseExpiredHolds } from '@/server/bookings';
+import { sweepHoldsSoon } from '@/server/payments/hold-check';
 import { sendReviewRequests } from '@/server/reviews';
 import { isBookingActive } from '@/lib/availability';
 import { todayISO } from '@/lib/dates';
@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: { default: 'Pannello', template: '%s 
 
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   const user = await requirePageUser();
-  releaseExpiredHolds();
+  sweepHoldsSoon();
   sendReviewRequests();
   const db = readDb();
   const today = todayISO();

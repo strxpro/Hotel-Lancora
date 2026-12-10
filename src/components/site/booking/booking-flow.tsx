@@ -168,6 +168,10 @@ export function BookingFlow({
   }, [hold]);
 
   const remaining = hold ? Math.max(0, new Date(hold.holdExpiresAt).getTime() - now) : 0;
+  // Stripe's page keeps the room held while it is open: the countdown follows (never ends mid-payment)
+  const extendHold = useCallback((until: string | null) => {
+    if (until) setHold((h) => (h && until > h.holdExpiresAt ? { ...h, holdExpiresAt: until } : h));
+  }, []);
   useEffect(() => {
     if (hold && remaining === 0) {
       setHold(null);
@@ -573,7 +577,7 @@ export function BookingFlow({
                             <p className="mt-3 text-xs leading-relaxed text-mist">{laterFill(LATER_T[locale].note, money(hold.total, locale, 2), fmtDate(hold.chargeOn, locale, { day: 'numeric', month: 'long' }))}</p>
                           </>
                         ) : provider === 'stripe' && stripeKey ? (
-                          <EmbeddedPay pk={stripeKey} token={hold.token} locale={locale} onError={setMessage} />
+                          <EmbeddedPay pk={stripeKey} token={hold.token} locale={locale} onError={setMessage} onHold={extendHold} />
                         ) : provider === 'stripe' ? (
                           <>
                             <button type="button" onClick={() => pay('success')} disabled={pending} className="btn btn-navy w-full">
@@ -1072,7 +1076,7 @@ function CardVisual({ name, amount, simulated }: { name: string; amount: string;
 }
 
 /** Stripe Embedded Checkout mounted inside the page (needs NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY). */
-function EmbeddedPay({ pk, token, locale, onError }: { pk: string; token: string; locale: string; onError: (m: string) => void }) {
+function EmbeddedPay({ pk, token, locale, onError, onHold }: { pk: string; token: string; locale: string; onError: (m: string) => void; onHold: (until: string | null) => void }) {
   const { t } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
@@ -1087,6 +1091,7 @@ function EmbeddedPay({ pk, token, locale, onError }: { pk: string; token: string
         fetchClientSecret: async () => {
           const r = await startStripeCheckout(token, locale, true);
           if (!r.ok || !r.clientSecret) throw new Error(r.ok ? 'Stripe' : r.error);
+          onHold(r.holdExpiresAt);
           return r.clientSecret;
         },
       });
@@ -1098,7 +1103,7 @@ function EmbeddedPay({ pk, token, locale, onError }: { pk: string; token: string
       cancelled = true;
       co?.destroy();
     };
-  }, [pk, token, locale, onError]);
+  }, [pk, token, locale, onError, onHold]);
   return (
     <div>
       <p className="mb-4 text-sm text-charcoal/75">{t.booking.pay.embedded}</p>

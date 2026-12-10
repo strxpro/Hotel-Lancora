@@ -197,6 +197,8 @@ export async function startCardCheckout(b: Booking, p: { purpose: CardPurpose; a
     ...(p.purpose === 'guarantee' || p.purpose === 'pay_later' ? { expires_at: Math.floor(Date.now() / 1000) + Math.max(30, db.settings.payments.holdMinutes) * 60 } : {}),
   });
   if (!session.url) throw new BookingError('Pagina della carta non disponibile.');
+  // a website hold: the page is kept with it, so a card saved without coming back still confirms it
+  if ((p.purpose === 'guarantee' || p.purpose === 'pay_later') && b.status === 'pending_payment') (await import('./hold-check')).rememberCheckout(b.id, session);
   return session.url;
 }
 

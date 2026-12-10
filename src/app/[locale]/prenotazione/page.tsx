@@ -7,7 +7,8 @@ import { todayISO } from '@/lib/dates';
 import { readDb } from '@/server/db/store';
 import { publicCards } from '@/server/public-data';
 import { publishableKey, simulationAllowed, stripeMode, cardPaymentsReady } from '@/server/payments/stripe';
-import { releaseExpiredHolds, resumeDetails } from '@/server/bookings';
+import { resumeDetails } from '@/server/bookings';
+import { sweepHoldsSoon } from '@/server/payments/hold-check';
 import { BookingFlow } from '@/components/site/booking/booking-flow';
 import { activeExtras, extraName } from '@/lib/extras';
 import { queryFromParams } from '@/components/site/booking/query';
@@ -25,7 +26,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
   const locale = (isLocale(raw) ? raw : 'it') as Locale;
   const t = getDictionary(locale);
   const sp = await searchParams;
-  releaseExpiredHolds();
+  sweepHoldsSoon();
   const db = readDb();
   const today = todayISO();
   const q = queryFromParams(sp, today);

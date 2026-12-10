@@ -473,18 +473,22 @@ export function abandonedLeads(all: Booking[], expired: Booking[]): Booking[] {
 }
 
 /**
- * Releases website holds whose payment time ran out. Runs every minute (startHoldSweeper) and,
- * as a safety net, when the panel or the booking page opens.
+ * Releases website holds whose payment time ran out. Called through sweepHolds (payments/hold-check.ts)
+ * every minute and, as a safety net, when the panel or the booking page opens.
+ * A hold that opened a Stripe payment page is released only once Stripe said nothing was paid
+ * (`checked`): a guest who paid is confirmed, never told the booking was not completed.
  * The owner hears about an abandoned checkout once, as a lead he can follow up: never when the
  * same guest went on to book again (a retry), and several at once arrive as one message.
  */
-export function releaseExpiredHolds(): number {
+export function releaseExpiredHolds(opts: { checked?: string[] } = {}): number {
   const db = readDb();
   const now = new Date();
-  const expired = db.bookings.filter((b) => b.status === 'pending_payment' && b.holdExpiresAt && new Date(b.holdExpiresAt) <= now);
+  const mayGo = (b: Booking) => !b.checkout?.length || (opts.checked ?? []).includes(b.id);
+  const expired = db.bookings.filter((b) => b.status === 'pending_payment' && b.holdExpiresAt && new Date(b.holdExpiresAt) <= now && mayGo(b));
   if (!expired.length) return 0;
   mutate((d) => {
-    const due = d.bookings.filter((b) => expired.some((e) => e.id === b.id) && b.status === 'pending_payment');
+    // read again inside the write: a hold paid or extended a moment ago (another request) stays
+    const due = d.bookings.filter((b) => expired.some((e) => e.id === b.id) && b.status === 'pending_payment' && b.holdExpiresAt && new Date(b.holdExpiresAt) <= now);
     const leads = abandonedLeads(d.bookings, due);
     for (const b of due) {
       b.status = 'cancelled';
@@ -558,13 +562,11 @@ const sweeper = globalThis as typeof globalThis & { __lancoraHoldTimer?: ReturnT
 /** Frees expired holds at the right minute instead of whenever someone next opens a page. */
 export function startHoldSweeper() {
   if (sweeper.__lancoraHoldTimer) return;
-  const run = () => {
-    try {
-      releaseExpiredHolds();
-    } catch (e) {
-      console.error('[prenotazioni] rilascio blocchi scaduti:', (e as Error).message);
-    }
-  };
+  // Stripe is asked first about the holds that opened a payment page (payments/hold-check.ts)
+  const run = () =>
+    void import('./payments/hold-check')
+      .then((m) => m.sweepHolds())
+      .catch((e) => console.error('[prenotazioni] rilascio blocchi scaduti:', (e as Error).message));
   sweeper.__lancoraHoldTimer = setInterval(run, 60_000);
   sweeper.__lancoraHoldTimer.unref?.();
   setTimeout(run, 5_000).unref?.();

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
-import { BarChart3, BedDouble, CalendarCheck2, Check, CreditCard, Loader2, LogIn, LogOut, MailWarning, MessageSquare, PlugZap, RefreshCw, Send, Sparkles, UserPlus, X, XCircle } from 'lucide-react';
+import { BarChart3, BedDouble, CalendarCheck2, Check, CreditCard, Loader2, LogIn, LogOut, MailWarning, MailX, MessageSquare, PlugZap, RefreshCw, Send, Sparkles, UserPlus, X, XCircle } from 'lucide-react';
 import type { NotificationType } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { fmtDateTime } from '@/lib/dates';
@@ -329,6 +329,7 @@ function Notices({ toggles, checkOutBy, linked, schedule }: { toggles: Partial<R
     { k: 'prenotazione_cancellata', icon: XCircle, title: 'Prenotazione cancellata', text: 'Subito, con l’eventuale rimborso.' },
     { k: 'pagamento_non_completato', icon: MailWarning, title: 'Prenotazione lasciata a metà', text: 'Con i recapiti, per richiamare il cliente.' },
     { k: 'messaggio_ospite', icon: MessageSquare, title: 'Messaggio di un ospite', text: 'Quando qualcuno scrive dal sito.' },
+    { k: 'email_non_inviata', icon: MailX, title: 'Email all’ospite non partita', text: 'Se la conferma (o una cancellazione, un rimborso) non parte: con il motivo e il telefono dell’ospite.' },
     { k: 'errore_sincronizzazione', icon: RefreshCw, title: 'Calendario di un portale fermo', text: 'Solo se Booking, Expedia o Airbnb smettono di aggiornarsi.' },
   ];
   const isOn = (k: NotificationType) => on[k] !== false;

@@ -53,7 +53,7 @@ export async function testTelegram() {
   });
 }
 
-const NOTIFICATION_TYPE = z.enum(['nuova_prenotazione', 'nuovo_pagamento', 'prenotazione_cancellata', 'nuovo_arrivo', 'partenza_oggi', 'pagamento_non_completato', 'camera_da_controllare', 'errore_sincronizzazione', 'messaggio_ospite', 'report_giornaliero']);
+const NOTIFICATION_TYPE = z.enum(['nuova_prenotazione', 'nuovo_pagamento', 'prenotazione_cancellata', 'nuovo_arrivo', 'partenza_oggi', 'pagamento_non_completato', 'camera_da_controllare', 'errore_sincronizzazione', 'messaggio_ospite', 'report_giornaliero', 'email_non_inviata']);
 
 export async function previewNotification(type: string) {
   return act('automations.manage', (u) =>

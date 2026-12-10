@@ -9,6 +9,8 @@ import { CASH_COOKIE, CASH_PER_DAY, codeFor, codeMatches, maskEmail, readCashCoo
 import { roomPayment } from '@/lib/cash';
 import { cardPaymentsReady, createCheckoutSession, payoutDestination, publishableKey, simulationAllowed, stripeMode } from '@/server/payments/stripe';
 import { startCardCheckout } from '@/server/payments/card';
+import { rememberCheckout } from '@/server/payments/hold-check';
+import { isBookingActive } from '@/lib/availability';
 import { clean, ipOf, rateLimit, requestOrigin } from '@/server/security';
 import { isLocale, localePath } from '@/lib/i18n/config';
 import { activeExtras, extrasForReception } from '@/lib/extras';
@@ -107,11 +109,17 @@ function pendingBooking(token: string) {
   return b;
 }
 
-export async function startStripeCheckout(token: string, locale: string, embedded = false): Promise<{ ok: true; url: string | null; clientSecret: string | null } | { ok: false; error: string }> {
+/**
+ * Opens Stripe's payment page for the held room. The page is kept with the booking and the room stays
+ * held while it is open (payments/hold-check.ts): `holdExpiresAt` is the new end, for the countdown.
+ */
+export async function startStripeCheckout(token: string, locale: string, embedded = false): Promise<{ ok: true; url: string | null; clientSecret: string | null; holdExpiresAt: string | null } | { ok: false; error: string }> {
   try {
     if (stripeMode() === 'off') return { ok: false, error: 'Stripe non configurato.' };
     if (!cardPaymentsReady(readDb())) return { ok: false, error: 'Il pagamento online sarà attivo a breve: per ora puoi scegliere il pagamento in hotel.' };
     const b = pendingBooking(token);
+    // the time to pay ran out (not yet released): the room may already be someone else's
+    if (!isBookingActive(b)) return { ok: false, error: 'La prenotazione temporanea è scaduta.' };
     if (!payOptions(b.roomId).card) return { ok: false, error: 'Per questa camera il pagamento online non è attivo: si paga in hotel.' };
     const db = readDb();
     const room = db.rooms.find((r) => r.id === b.roomId);
@@ -139,9 +147,11 @@ export async function startStripeCheckout(token: string, locale: string, embedde
       // Stripe can only show images reachable from the internet
       image: photo && base.startsWith('https://') ? `${base}${photo}` : null,
     });
-    if (useEmbedded) return session.client_secret ? { ok: true, url: null, clientSecret: session.client_secret } : { ok: false, error: 'Sessione Stripe non disponibile.' };
+    // before the guest sees the page: if the webhook never comes, the site still asks Stripe about it
+    const holdExpiresAt = rememberCheckout(b.id, session);
+    if (useEmbedded) return session.client_secret ? { ok: true, url: null, clientSecret: session.client_secret, holdExpiresAt } : { ok: false, error: 'Sessione Stripe non disponibile.' };
     if (!session.url) return { ok: false, error: 'Sessione Stripe non disponibile.' };
-    return { ok: true, url: session.url, clientSecret: null };
+    return { ok: true, url: session.url, clientSecret: null, holdExpiresAt };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }

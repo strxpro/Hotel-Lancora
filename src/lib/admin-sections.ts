@@ -29,6 +29,7 @@ const SECTION_OF_TYPE: Record<NotificationType, string> = {
   camera_da_controllare: '/admin/camere',
   errore_sincronizzazione: '/admin/automazioni',
   messaggio_ospite: '/admin/messaggi',
+  email_non_inviata: '/admin/prenotazioni',
 };
 
 /** The menu item a notification lights up: its link first ("/admin/prenotazioni?b=…"), then its kind. */

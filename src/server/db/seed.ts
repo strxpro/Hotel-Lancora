@@ -74,6 +74,7 @@ export function defaultSettings(): Settings {
       errore_sincronizzazione: true,
       messaggio_ospite: true,
       report_giornaliero: true,
+      email_non_inviata: true,
     },
     customAmenities: [],
     reviews: { autoRequest: true, delayDays: 1 },

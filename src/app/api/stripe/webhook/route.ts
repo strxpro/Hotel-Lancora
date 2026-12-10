@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { statusFromAccount, stripeMode, verifyWebhook } from '@/server/payments/stripe';
-import { cancelBooking, confirmPayment } from '@/server/bookings';
+import { confirmPayment } from '@/server/bookings';
 import { mutate, readDb } from '@/server/db/store';
 import { completeCardSession } from '@/server/payments/card';
 import { notify } from '@/server/events';
@@ -39,10 +39,11 @@ export async function POST(req: Request) {
     // keeps the card with the booking; confirms a cash booking with a guarantee card; closes a "new card" request
     if (bookingId) await completeCardSession(s.id, bookingId);
   }
+  // a payment page closed: the holds whose time ran out go through the usual round (Stripe is asked
+  // about every page of the hold first, so a newer page still open or a payment made keeps the room)
   if (event.type === 'checkout.session.expired') {
-    const bookingId = event.data.object.metadata?.bookingId;
-    const b = readDb().bookings.find((x) => x.id === bookingId);
-    if (b && b.status === 'pending_payment') cancelBooking(b.id, 'Stripe', { reason: 'Sessione di pagamento scaduta', notifyGuest: false });
+    const { sweepHolds } = await import('@/server/payments/hold-check');
+    await sweepHolds();
   }
   // Connect: the hotel finished (or changed) its Stripe onboarding
   if (event.type === 'account.updated') {

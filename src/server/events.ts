@@ -24,6 +24,7 @@ const ICON: Record<NotificationType, string> = {
   errore_sincronizzazione: '🔌',
   messaggio_ospite: '✉️',
   report_giornaliero: '📊',
+  email_non_inviata: '📭',
 };
 
 export const NOTIFICATION_LABELS: Record<NotificationType, string> = {
@@ -37,6 +38,7 @@ export const NOTIFICATION_LABELS: Record<NotificationType, string> = {
   errore_sincronizzazione: 'Errore sincronizzazione',
   messaggio_ospite: 'Messaggio ospite',
   report_giornaliero: 'Report della giornata',
+  email_non_inviata: 'Email non inviata',
 };
 
 /** Notices about one booking of the hotel: the booking they speak of (from the link to it). */
@@ -193,6 +195,40 @@ export function queueEmail(db: DB, template: EmailTemplate, to: string, ctx: Omi
   return email;
 }
 
+/** E-mails about the guest's own booking and money: the owner is told at once when one does not go out. */
+const GUEST_KEY: Partial<Record<EmailTemplate, string>> = { conferma: 'conferma della prenotazione', modifica: 'modifica della prenotazione', cancellazione: 'cancellazione', rimborso: 'rimborso' };
+/** Tried again by themselves: everything but campaigns (they have their own sending) and the short-lived codes. */
+const NO_RETRY: EmailTemplate[] = ['campagna', 'codice_accesso'];
+/** From when the e-mail was written: the 2nd try after 5 minutes, the 3rd after 35, the 4th (last) after 3 and a half hours. */
+const RETRY_AT_MS = [0, 5 * 60_000, 35 * 60_000, 210 * 60_000];
+const MAX_TRIES = RETRY_AT_MS.length;
+
+/**
+ * The tries made so far, kept at the end of the error the panel shows ("… (tentativo 2 di 4)"): the
+ * owner sees it, and the outbox needs no new column in the tables.
+ */
+const TRIES = / \(tentativo (\d+) di \d+\)$/;
+export function failedTries(e: Pick<OutboxEmail, 'status' | 'error'>): number {
+  if (e.status !== 'failed') return 0;
+  return Number(TRIES.exec(e.error ?? '')?.[1] ?? 1);
+}
+
+/**
+ * E-mails that did not go out (the e-mail service did not answer, Gmail's daily limit…): tried again
+ * by themselves a few times in the first hours, a few at a time. Runs every minute with the scheduled jobs.
+ */
+export async function retryEmails(now = Date.now()): Promise<string> {
+  if (!smtpConfigured()) return 'email non collegate';
+  const { readDb } = await import('./db/store');
+  const due = readDb().outbox.filter((e) => {
+    const tries = failedTries(e);
+    return tries > 0 && tries < MAX_TRIES && !NO_RETRY.includes(e.template) && !isTestAddress(e.to) && now - Date.parse(e.createdAt) >= RETRY_AT_MS[tries]! && now - Date.parse(e.createdAt) < 24 * 3600_000;
+  });
+  let sent = 0;
+  for (const e of due.slice(0, 5)) if ((await deliverEmail(e.id)).ok) sent++;
+  return due.length ? `${sent} inviate su ${Math.min(due.length, 5)}` : 'niente da reinviare';
+}
+
 export async function deliverEmail(id: string): Promise<{ ok: boolean; error?: string }> {
   if (!smtpConfigured()) return { ok: false, error: 'Email non collegate: il messaggio resta nella Demo Outbox.' };
   const { readDb } = await import('./db/store');
@@ -224,10 +260,36 @@ export async function deliverEmail(id: string): Promise<{ ok: boolean; error?: s
     const msg = (err as Error).message;
     mutate((d) => {
       const e = d.outbox.find((x) => x.id === id);
-      if (e) Object.assign(e, { status: 'failed', error: msg });
+      if (!e) return;
+      const tries = failedTries(e) + 1;
+      Object.assign(e, { status: 'failed', error: `${msg.slice(0, 400)}${tries > 1 ? ` (tentativo ${tries} di ${MAX_TRIES})` : ''}` });
+      // the guest is waiting for it (above all the confirmation): the owner hears it now, once
+      const what = GUEST_KEY[e.template];
+      const b = e.bookingId ? d.bookings.find((x) => x.id === e.bookingId) : undefined;
+      if (tries === 1 && what && b && !b.demo && !b.simulated) {
+        notify(d, 'email_non_inviata', `Email di ${what} non inviata · ${b.code}`, `${guestName(b)} (${e.to}) non l’ha ricevuta: ${msg.slice(0, 200)}\nIl sito riprova da solo nelle prossime ore; puoi anche reinviarla dalla prenotazione o avvisare l’ospite${b.guest.phone ? ` al ${b.guest.phone}` : ''}.`, `/admin/prenotazioni?id=${b.id}`);
+      }
     });
     return { ok: false, error: msg };
   }
+}
+
+const CONFIRMATION: Record<OutboxEmail['status'], string> = { sent: 'inviata', failed: 'NON partita', demo_outbox: 'rimasta nella Outbox (email non collegate)' };
+
+/**
+ * The latest booking of a guest who wrote from the site (same e-mail), in one line under the message:
+ * "I paid but got no confirmation" is answered without searching (status, money received, whether the
+ * confirmation left). Empty when that e-mail has no booking.
+ */
+export function guestBookingLine(db: DB, email: string): string {
+  const mail = email.trim().toLowerCase();
+  const b = db.bookings.filter((x) => !x.demo && x.guest.email.trim().toLowerCase() === mail).sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0];
+  if (!b) return '';
+  const status = b.status === 'confirmed' ? 'confermata' : b.status === 'pending_payment' ? 'in attesa del pagamento' : 'annullata';
+  const paid = b.amountPaid > 0 ? ` · pagati ${money(b.amountPaid, 'it', 2)}` : '';
+  const sent = db.outbox.find((e) => e.bookingId === b.id && e.template === 'conferma');
+  const confirmation = b.status !== 'confirmed' ? '' : ` · email di conferma ${sent ? CONFIRMATION[sent.status] : 'non scritta'}`;
+  return `\nPrenotazione ${b.code}: ${fmtDate(b.checkIn)} → ${fmtDate(b.checkOut)} · ${status}${paid}${confirmation}`;
 }
 
 export function guestName(b: Booking): string {

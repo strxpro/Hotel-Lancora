@@ -64,11 +64,15 @@ function ratePeriodOf(r: Row): RatePeriod {
   return { id: str(r.id), label: str(r.label), from: str(r.date_from), to: str(r.date_to), roomIds: r.room_ids == null ? 'all' : (r.room_ids as string[]), mode: r.mode as RatePeriod['mode'], value: num(r.value), createdAt: iso(r.created_at), ...(r.cash_price != null ? { cash: num(r.cash_price) } : {}) };
 }
 
-/** The card column also carries the "pay later" plan (tables.ts): back to the two fields. */
-function cardAndPlan(v: unknown): Pick<Booking, 'card' | 'chargePlan'> {
+/** The card column also carries the "pay later" plan and the Stripe pages of a hold (tables.ts): back to their fields. */
+function cardAndPlan(v: unknown): Pick<Booking, 'card' | 'chargePlan' | 'checkout'> {
   if (!v || typeof v !== 'object') return {};
-  const { chargePlan, ...card } = v as Record<string, unknown>;
-  return { ...(Object.keys(card).length ? { card: card as unknown as NonNullable<Booking['card']> } : {}), ...(chargePlan ? { chargePlan: chargePlan as NonNullable<Booking['chargePlan']> } : {}) };
+  const { chargePlan, checkout, ...card } = v as Record<string, unknown>;
+  return {
+    ...(Object.keys(card).length ? { card: card as unknown as NonNullable<Booking['card']> } : {}),
+    ...(chargePlan ? { chargePlan: chargePlan as NonNullable<Booking['chargePlan']> } : {}),
+    ...(Array.isArray(checkout) && checkout.length ? { checkout: checkout as NonNullable<Booking['checkout']> } : {}),
+  };
 }
 
 function bookingOf(r: Row): Booking {

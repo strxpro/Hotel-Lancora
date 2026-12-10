@@ -120,6 +120,19 @@ export interface Booking {
   changeRequest?: ChangeRequest | null;
   /** booked with "pay later": the card is charged N days before arrival (lib/charge-later.ts) */
   chargePlan?: ChargePlan | null;
+  /**
+   * The Stripe payment pages opened for this website hold (newest last). Before a hold that ran out
+   * is let go, the site asks Stripe about each of them: a guest who paid is confirmed, never released.
+   */
+  checkout?: CheckoutPage[];
+}
+
+/** A Stripe Checkout page opened while the booking waited for payment (payments/hold-check.ts). */
+export interface CheckoutPage {
+  /** Stripe's id of the page (cs_test_… / cs_live_…) */
+  id: string;
+  /** when Stripe closes the page: until then the guest can still pay */
+  expiresAt: string;
 }
 
 /**
@@ -280,7 +293,9 @@ export type NotificationType =
   | 'camera_da_controllare'
   | 'errore_sincronizzazione'
   | 'messaggio_ospite'
-  | 'report_giornaliero';
+  | 'report_giornaliero'
+  /** an e-mail to a guest (the booking confirmation above all) could not be delivered */
+  | 'email_non_inviata';
 
 export interface AppNotification {
   id: string;
