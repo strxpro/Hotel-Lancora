@@ -335,8 +335,13 @@ function Notifications({ items, unread }: { items: AppNotification[]; unread: nu
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
     document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', esc);
+    };
   }, [open]);
   return (
     <div ref={ref} className="relative">
@@ -355,7 +360,7 @@ function Notifications({ items, unread }: { items: AppNotification[]; unread: nu
       </button>
       <AnimatePresence>
         {open && (
-          <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} className="fixed inset-x-3 top-16 z-50 max-h-[70svh] overflow-y-auto rounded-3xl border border-line bg-white shadow-[0_30px_80px_-30px_rgba(16,40,61,0.5)] md:absolute md:inset-x-auto md:right-0 md:top-12 md:w-[380px]">
+          <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} role="region" aria-label="Notifiche" className="lg-solid fixed inset-x-3 top-16 z-50 max-h-[70svh] overflow-y-auto overscroll-contain rounded-3xl border border-line bg-white shadow-[0_30px_80px_-30px_rgba(16,40,61,0.5)] md:absolute md:inset-x-auto md:right-0 md:top-12 md:w-[380px]">
             <p className="border-b border-line px-4 py-3 text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-navy">Notifiche</p>
             <ul className="divide-y divide-line">
               {items.length === 0 && <li className="px-4 py-6 text-sm text-mist">Nessuna notifica.</li>}

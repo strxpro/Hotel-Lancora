@@ -152,7 +152,11 @@ export function notify(db: DB, type: NotificationType, title: string, body: stri
     afterCommit(async () => {
       // a message to answer: the reply proposed in the guest's language (it carries the translation too)
       const proposal = words ? await replyBlock(words, 3900 - text.length) : null;
-      if (proposal) text += proposal.text;
+      if (proposal) {
+        // a suspicious message: its links are not tappable in the start of the notice either
+        if (proposal.unsafe) text = (await import('./guest-scam')).defangLinks(text);
+        text += proposal.text;
+      }
       else if (words?.text.trim()) text += await italianBlock(words);
       const markup = proposal ? [...proposal.buttons, ...(buttons ?? [])] : buttons;
       let status: AppNotification['telegram'] = 'inviato';

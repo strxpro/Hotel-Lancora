@@ -13,7 +13,7 @@ import { detectLang } from './assistant/extras';
 import { hotelFacts } from './chat/engine';
 import { appUrl } from './email/templates';
 import { can } from './auth/permissions';
-import { scamCheck, type ScamCheck } from './guest-scam';
+import { defangLinks, scamCheck, type ScamCheck } from './guest-scam';
 import type { SafeUser } from './auth/guard';
 
 /**
@@ -186,6 +186,8 @@ export interface Proposal {
   id: string;
   /** HTML to add under the notice */
   text: string;
+  /** the message looks suspicious: its links must not be tappable anywhere in the notice */
+  unsafe: boolean;
   /** the reply buttons (the button to the panel is added by the notice) */
   buttons: InlineButton[][];
 }
@@ -225,11 +227,14 @@ export async function replyProposal(messageId: string, hint: Locale | null, room
     x.pendingActions.push({ id, channel: 'telegram', chatId: null, userId, tool: TOOL, args: { ...args }, summary: cut(`Risposta a ${m.name}: ${m.subject}`, 160), createdAt: new Date(now).toISOString(), expiresAt: new Date(now + KEEP_DAYS * 86_400_000).toISOString(), lang: 'it' });
   });
 
-  const build = (capIt: number, capFull: number, capReply: number, capReplyIt: number): string => {
+  // a suspicious message: its links shown, never tappable
+  const unsafe = check.level !== 'ok';
+  const show = (t: string) => escapeHtml(unsafe ? defangLinks(t) : t);
+  const build = (capFull: number, capIt: number, capReply: number, capReplyIt: number): string => {
     const lines = warningLines(check);
-    if (italian) lines.push('', '', `🇮🇹 <b>In italiano</b>${from ? ` <i>(${escapeHtml(from)})</i>` : ''}:`, escapeHtml(cut(italian, capIt)));
-    // an Italian message is in the notice only in part: here all of it, to judge the reply
-    else if (m.body.length > 140 && capFull) lines.push('', '', '📩 <b>Messaggio completo</b>:', escapeHtml(cut(m.body, capFull)));
+    // the notice carries only the start of the message: here all of it, in the guest's words
+    if (m.body.length > 140 && capFull) lines.push('', '', '📩 <b>Messaggio completo</b>:', show(cut(m.body, capFull)));
+    if (italian) lines.push('', '', `🇮🇹 <b>In italiano</b>${from ? ` <i>(${escapeHtml(from)})</i>` : ''}:`, show(cut(italian, capIt)));
     if (args.reply) {
       lines.push('', '', `💬 <b>Risposta proposta</b> <i>(${inLang(lang)}, per email a ${escapeHtml(m.email)})</i>:`, escapeHtml(cut(args.reply, capReply)));
       if (args.replyIt && capReplyIt) lines.push('', '🇮🇹 <i>La stessa in italiano:</i>', `<i>${escapeHtml(cut(args.replyIt, capReplyIt))}</i>`);
@@ -239,11 +244,13 @@ export async function replyProposal(messageId: string, hint: Locale | null, room
     }
     return lines.join('\n');
   };
-  let text = build(1200, 1200, 1400, 1000);
-  if (text.length > room) text = build(1000, 900, 1400, 0);
-  if (text.length > room) text = build(500, 500, 1000, 0);
-  if (text.length > room) text = build(200, 0, 700, 0);
-  return { id, text, buttons: replyButtons(id, Boolean(args.reply), check.level === 'truffa') };
+  // Telegram takes 4096 characters: the Italian of the reply goes first, then the long texts get shorter
+  let text = build(2000, 1500, 1400, 1000);
+  if (text.length > room) text = build(2000, 1500, 1400, 0);
+  if (text.length > room) text = build(1100, 1000, 1200, 0);
+  if (text.length > room) text = build(600, 600, 1000, 0);
+  if (text.length > room) text = build(0, 300, 700, 0);
+  return { id, text, unsafe, buttons: replyButtons(id, Boolean(args.reply), check.level === 'truffa') };
 }
 
 /** The Telegram messages sent with a proposal, to clear their buttons later. */

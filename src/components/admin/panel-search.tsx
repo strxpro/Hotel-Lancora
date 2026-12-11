@@ -141,7 +141,7 @@ export function PanelSearch() {
       </motion.div>
       <AnimatePresence>
         {open && (
-          <motion.div initial={{ opacity: 0, y: -6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18 }} className="thin-scroll absolute left-0 right-0 top-12 z-50 max-h-[70vh] overflow-y-auto rounded-2xl border border-line bg-white p-2 shadow-[0_30px_70px_-24px_rgba(10,28,43,0.5)]">
+          <motion.div initial={{ opacity: 0, y: -6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18 }} className="lg-solid thin-scroll absolute left-0 right-0 top-12 z-50 max-h-[70vh] overflow-y-auto rounded-2xl border border-line bg-white p-2 shadow-[0_30px_70px_-24px_rgba(10,28,43,0.5)]">
             {!loading && hits.length === 0 && <p className="px-3 py-6 text-center text-sm text-mist">Nessun risultato per «{q}».</p>}
             {groups.map((g) => {
               const Icon = ICON[g.g];

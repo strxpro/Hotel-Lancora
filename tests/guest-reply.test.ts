@@ -135,6 +135,11 @@ test('a scam: warning on Telegram, no reply prepared, no AI asked', async () => 
   assert.match(text, /⚠️ <b>Attenzione: sembra una truffa<\/b>/);
   assert.match(text, /Non aprire i link, non mandare dati e non fare rimborsi/);
   assert.doesNotMatch(text, /Risposta proposta/);
+  // the whole message is there (not only its start), with the link shown but not tappable
+  assert.match(text, /📩 <b>Messaggio completo<\/b>:\nI booked a room/);
+  assert.match(text, /Reference: BK-880659\. \+39 340 123 4567/);
+  assert.match(text, /hxxps:\/\/tinu\[\.\]be\/_O4Bsqb/);
+  assert.doesNotMatch(text, /https?:\/\/tinu\.be|tinu\.be\//, 'no tappable link anywhere in the notice');
   assert.equal(ai.filter((x) => /receptionist/.test(x.system)).length, 0, 'no reply drafted for a scam');
   const labels = buttonsOf(n).map((b) => b.text);
   assert.deepEqual(labels.slice(0, 2), ['✏️ Rispondi comunque', '✖️ Ignora']);
@@ -201,6 +206,15 @@ test('Modifica: the owner writes in Polish, the reply comes back in English to c
   await press(`rp:ok:${id}`);
   assert.equal(readDb().outbox.filter((e) => e.template === 'risposta_ospite').length, 1);
   assert.match(String(sent.find((s) => s.method === 'answerCallbackQuery')!.body.text), /già inviata o annullata/);
+});
+
+test('a long message: all of it on Telegram, then the Italian and the reply', async () => {
+  const long = `Hello, we are a family of four and we would like to stay with you next summer. ${'We have a few questions about the rooms, the beach and the parking. '.repeat(12)}Thank you!`;
+  await contact('Tom Baker', 'tom@mail.co.uk', 'Summer', long);
+  const text = String((await notice()).body.text);
+  assert.ok(text.includes(long), 'the guest’s whole message');
+  assert.ok(text.indexOf('Messaggio completo') < text.indexOf('In italiano') && text.indexOf('In italiano') < text.indexOf('Risposta proposta'));
+  assert.ok(text.length < 4096, 'within Telegram’s limit');
 });
 
 test('Annulla: nothing is sent, the owner answers themselves', async () => {

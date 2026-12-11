@@ -383,7 +383,7 @@ export function Mailbox({ box: initialBox, canEdit }: { box: Box; canEdit: boole
             </button>
             <AnimatePresence>
               {menu && (
-                <motion.div initial={{ opacity: 0, y: -6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6 }} className="absolute right-0 top-12 z-20 w-[19rem] rounded-2xl border border-line bg-white p-4 shadow-[0_24px_60px_-30px_rgba(16,40,61,0.6)]">
+                <motion.div initial={{ opacity: 0, y: -6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6 }} className="lg-solid absolute right-0 top-12 z-20 w-[19rem] rounded-2xl border border-line bg-white p-4 shadow-[0_24px_60px_-30px_rgba(16,40,61,0.6)]">
                   <p className="text-[0.62rem] font-semibold uppercase tracking-[0.18em] text-mist">Casella collegata</p>
                   <p className="mt-1 truncate text-sm font-semibold text-navy">{box.email}</p>
                   <SwitchRow

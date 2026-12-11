@@ -96,3 +96,11 @@ export function scamCheck(db: DB, m: { email: string; subject: string; body: str
   const level = strong.length || weak.length >= 2 ? 'truffa' : weak.length ? 'attenzione' : 'ok';
   return { level, reasons };
 }
+
+/**
+ * Links of a suspicious message made harmless for Telegram (which turns them into links one tap away):
+ * "https://tinu.be/x" → "hxxps://tinu[.]be/x". The owner still reads where they point.
+ */
+export function defangLinks(text: string): string {
+  return text.replace(LINK, (l) => l.replace(/^http/i, 'hxxp').replace(/\./g, '[.]'));
+}

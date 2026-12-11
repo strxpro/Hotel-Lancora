@@ -654,7 +654,8 @@ html[data-dock='1'] .float-label {
   from { opacity: 0; translate: 0 14px; filter: blur(6px); }
 }
 /* light glass: every white card of the panel (dialogs stay solid) */
-.lg-panel :is(.rounded-3xl, .rounded-2xl, .rounded-\[2rem\], .rounded-\[1\.75rem\]).bg-white.border-line:not([role='dialog'] *, [role='dialog']) {
+/* .lg-solid: menus that open over the page (notifications, search…) stay opaque, never glass */
+.lg-panel :is(.rounded-3xl, .rounded-2xl, .rounded-\[2rem\], .rounded-\[1\.75rem\]).bg-white.border-line:not([role='dialog'] *, [role='dialog'], .lg-solid, .lg-solid *) {
   background:
     radial-gradient(440px circle at var(--mx, 50%) var(--my, -40%), rgba(255, 255, 255, calc(var(--lg-a) * 0.85)), transparent 58%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 30%),
@@ -668,7 +669,7 @@ html[data-dock='1'] .float-label {
   transition: --lg-a 0.5s ease, box-shadow 0.5s ease, translate 0.5s cubic-bezier(0.22, 1, 0.36, 1);
   animation: lg-rise 0.85s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
-.lg-panel :is(.rounded-3xl, .rounded-2xl, .rounded-\[2rem\], .rounded-\[1\.75rem\]).bg-white.border-line:not([role='dialog'] *, [role='dialog']):hover {
+.lg-panel :is(.rounded-3xl, .rounded-2xl, .rounded-\[2rem\], .rounded-\[1\.75rem\]).bg-white.border-line:not([role='dialog'] *, [role='dialog'], .lg-solid, .lg-solid *):hover {
   --lg-a: 1;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 1),
@@ -677,7 +678,7 @@ html[data-dock='1'] .float-label {
     0 30px 60px -32px rgba(16, 40, 61, 0.5);
 }
 /* dark glass: the navy cards */
-.lg-panel :is(.rounded-3xl, .rounded-2xl, .rounded-\[2rem\], .rounded-\[1\.75rem\]).bg-navy:not([role='dialog'] *, [role='dialog']) {
+.lg-panel :is(.rounded-3xl, .rounded-2xl, .rounded-\[2rem\], .rounded-\[1\.75rem\]).bg-navy:not([role='dialog'] *, [role='dialog'], .lg-solid, .lg-solid *) {
   background:
     radial-gradient(420px circle at var(--mx, 50%) var(--my, -40%), rgba(160, 200, 255, calc(var(--lg-a) * 0.16)), transparent 60%),
     linear-gradient(155deg, rgba(27, 60, 89, 0.97) 0%, rgba(14, 36, 55, 0.96) 55%, rgba(9, 25, 40, 0.98) 100%);
@@ -688,7 +689,7 @@ html[data-dock='1'] .float-label {
   transition: --lg-a 0.5s ease, translate 0.5s cubic-bezier(0.22, 1, 0.36, 1);
   animation: lg-rise 0.85s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
-.lg-panel :is(.rounded-3xl, .rounded-2xl, .rounded-\[2rem\], .rounded-\[1\.75rem\]).bg-navy:not([role='dialog'] *, [role='dialog']):hover { --lg-a: 1; }
+.lg-panel :is(.rounded-3xl, .rounded-2xl, .rounded-\[2rem\], .rounded-\[1\.75rem\]).bg-navy:not([role='dialog'] *, [role='dialog'], .lg-solid, .lg-solid *):hover { --lg-a: 1; }
 /* cards that are links lift a little */
 .lg-panel a:is(.rounded-3xl, .rounded-2xl).bg-white.border-line:hover,
 .lg-panel a:is(.rounded-3xl, .rounded-2xl).bg-navy:hover { translate: 0 -3px; }
@@ -706,7 +707,7 @@ html[data-dock='1'] .float-label {
 .lg-panel main :is([data-tour='earnings'], [data-tour='inhouse'] ~ div) > :is(.bg-white, .bg-navy) { animation-delay: 0.08s; }
 /* real glass (the blur of what is behind) only where the computer has power to spare */
 @media (hover: hover) and (min-width: 1024px) {
-  .lg-panel :is(.rounded-3xl, .rounded-2xl, .rounded-\[2rem\], .rounded-\[1\.75rem\]).bg-white.border-line:not([role='dialog'] *, [role='dialog']) {
+  .lg-panel :is(.rounded-3xl, .rounded-2xl, .rounded-\[2rem\], .rounded-\[1\.75rem\]).bg-white.border-line:not([role='dialog'] *, [role='dialog'], .lg-solid, .lg-solid *) {
     -webkit-backdrop-filter: blur(18px) saturate(1.6);
     backdrop-filter: blur(18px) saturate(1.6);
   }
