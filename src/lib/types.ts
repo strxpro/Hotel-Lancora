@@ -265,7 +265,9 @@ export type EmailTemplate =
   | 'no_show'
   | 'carta_da_aggiornare'
   | 'richiesta_modifica'
-  | 'risposta_modifica';
+  | 'risposta_modifica'
+  /** the hotel's answer to a message written on the contact page (proposed on Telegram, sent with "Invia") */
+  | 'risposta_ospite';
 
 export interface OutboxEmail {
   id: string;

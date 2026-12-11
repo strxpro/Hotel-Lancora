@@ -91,6 +91,20 @@ function panelButton(href: string | null): InlineButton[][] | undefined {
 export interface GuestWords {
   text: string;
   lang?: Locale | null;
+  /** the guest's message to answer: Telegram also shows a reply in their language, with Invia / Modifica / Annulla (see guest-reply) */
+  reply?: { messageId: string };
+}
+
+/** The proposed reply under a notice (null: none, the notice gets only the Italian translation). */
+async function replyBlock(words: GuestWords, room: number): Promise<import('./guest-reply').Proposal | null> {
+  if (!words.reply) return null;
+  try {
+    const { replyProposal } = await import('./guest-reply');
+    return await replyProposal(words.reply.messageId, words.lang ?? null, room);
+  } catch (e) {
+    console.warn('[risposta ospite]', (e as Error).message.slice(0, 160));
+    return null;
+  }
 }
 
 /** The Italian translation under a Telegram notice ("" when it is Italian already or no translator answers). */
@@ -136,11 +150,17 @@ export function notify(db: DB, type: NotificationType, title: string, body: stri
     // what the guest wrote (a message, a request, a review, the notes of a new booking), also in Italian
     const words = guest ?? (booking && type === 'nuova_prenotazione' && booking.specialRequests?.trim() ? { text: booking.specialRequests, lang: booking.guest.lang } : undefined);
     afterCommit(async () => {
-      if (words?.text.trim()) text += await italianBlock(words);
+      // a message to answer: the reply proposed in the guest's language (it carries the translation too)
+      const proposal = words ? await replyBlock(words, 3900 - text.length) : null;
+      if (proposal) text += proposal.text;
+      else if (words?.text.trim()) text += await italianBlock(words);
+      const markup = proposal ? [...proposal.buttons, ...(buttons ?? [])] : buttons;
       let status: AppNotification['telegram'] = 'inviato';
+      const posts: { chatId: string; messageId: number }[] = [];
       for (const chat of chats) {
         try {
-          await sendMessage(chat, text, buttons);
+          const sent = (await sendMessage(chat, text, markup)) as { message_id?: number } | undefined;
+          if (sent?.message_id) posts.push({ chatId: chat, messageId: sent.message_id });
         } catch (e) {
           status = 'errore';
           console.error('[telegram]', (e as Error).message);
@@ -150,6 +170,9 @@ export function notify(db: DB, type: NotificationType, title: string, body: stri
         const x = d.notifications.find((k) => k.id === n.id);
         if (x) x.telegram = status;
         if (status === 'errore') d.telegram.lastError = new Date().toISOString();
+        // the messages with the buttons: cleared everywhere once the reply is sent or dropped
+        const p = proposal && d.pendingActions.find((k) => k.id === proposal.id);
+        if (p && posts.length) p.args = { ...p.args, posts };
       });
     });
   }

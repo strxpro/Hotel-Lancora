@@ -321,6 +321,10 @@ export interface MessageRow {
   read: boolean;
   createdAt: string;
   bookingId: string | null;
+  /** what looks wrong (a scam that only looks like a guest), from the server's rules */
+  warning?: { level: 'attenzione' | 'truffa'; reasons: string[] } | null;
+  /** the hotel's e-mail reply to a contact-page message (sent from Telegram with "Invia") */
+  answeredAt?: string | null;
 }
 
 const MODEL_LANGS = [
@@ -350,7 +354,7 @@ export function MessagesCenter({ messages, outbox, templates, smtp }: { messages
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="font-medium text-navy">
-                    {m.subject} {!m.read && <Badge tone="gold">nuovo</Badge>}
+                    {m.subject} {!m.read && <Badge tone="gold">nuovo</Badge>} {m.warning?.level === 'truffa' && <Badge tone="red">probabile truffa</Badge>} {m.answeredAt && <Badge tone="green">risposta inviata</Badge>}
                   </p>
                   <p className="text-xs text-mist">
                     <GuestLink email={m.email} bookingId={m.bookingId} className="font-semibold text-navy">
@@ -369,7 +373,18 @@ export function MessagesCenter({ messages, outbox, templates, smtp }: { messages
                   </Button>
                 </div>
               </div>
-              <p className="mt-2 whitespace-pre-line text-sm text-charcoal/85">{m.body}</p>
+              {m.warning && (
+                <div role="note" className={cn('mt-3 border-l-2 px-3 py-2 text-xs leading-relaxed', m.warning.level === 'truffa' ? 'border-red-600 bg-red-50 text-red-900' : 'border-gold bg-gold/[0.08] text-charcoal')}>
+                  <p className="font-semibold">{m.warning.level === 'truffa' ? 'Attenzione: sembra una truffa. Non aprire i link, non mandare dati e non fare rimborsi.' : 'Da controllare'}</p>
+                  <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                    {m.warning.reasons.map((r) => (
+                      <li key={r}>{r}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <p className="mt-2 whitespace-pre-line break-words text-sm text-charcoal/85">{m.body}</p>
+              {m.answeredAt && <p className="mt-2 text-xs text-mist">Risposta inviata per email il {fmtDateTime(m.answeredAt)} (la trovi in Demo Outbox).</p>}
             </li>
           ))}
         </ul>

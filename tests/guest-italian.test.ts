@@ -32,12 +32,16 @@ globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
     if (translatorDown) return json({ responseStatus: 429, responseData: { translatedText: '' } });
     return json({ responseStatus: 200, responseData: { translatedText: `Buongiorno, posso arrivare prima? [${pair}]` } });
   }
-  // the AI translator: Dutch in, Italian out (and "it" for a message already in Italian)
+  // the AI: Dutch in, Italian out (and "it" for a message already in Italian). A message to answer is
+  // translated together with the reply it proposes (one call), the others with the translator.
   if (u.hostname === 'api.openai.com') {
     const msgs = JSON.parse(String(init?.body)).messages as { role: string; content: string }[];
     const said = msgs[msgs.length - 1]!.content;
     asked.push(`ai:${said}`);
-    const content = /parkeerplaats/.test(said) ? JSON.stringify({ lang: 'nl', text: 'Buongiorno, c’è un parcheggio vicino all’hotel?' }) : JSON.stringify({ lang: 'it', text: '' });
+    const dutch = /parkeerplaats/.test(said);
+    const content = /receptionist/.test(msgs[0]!.content)
+      ? JSON.stringify({ lang: dutch ? 'nl' : 'it', italiano: dutch ? 'Buongiorno, c’è un parcheggio vicino all’hotel?' : '', risposta: dutch ? 'Goedemorgen, ja: er is parkeergelegenheid vlakbij.' : 'Grazie a lei, a presto!', risposta_it: dutch ? 'Buongiorno, sì: c’è un parcheggio vicino.' : '', sospetto: '' })
+      : dutch ? JSON.stringify({ lang: 'nl', text: 'Buongiorno, c’è un parcheggio vicino all’hotel?' }) : JSON.stringify({ lang: 'it', text: '' });
     return json({ choices: [{ message: { content } }] });
   }
   if (u.hostname === 'api.telegram.org') {

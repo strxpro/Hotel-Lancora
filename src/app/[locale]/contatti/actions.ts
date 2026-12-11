@@ -26,7 +26,7 @@ export async function sendContact(raw: unknown): Promise<{ ok: boolean; error?: 
     const m = { id: newId('m-'), bookingId: null, name: clean(p.data.name, 80), email: p.data.email.toLowerCase(), subject: clean(p.data.subject, 120) || 'Richiesta dal sito', body: clean(p.data.message, 2000), source: 'contatti' as const, read: false, createdAt: new Date().toISOString() };
     db.messages.unshift(m);
     // the latest booking of whoever wrote, under the message (status, money, whether the confirmation left)
-    notify(db, 'messaggio_ospite', `Nuovo messaggio da ${m.name}`, `${m.subject}: ${m.body.slice(0, 140)}${guestBookingLine(db, m.email)}`, '/admin/messaggi', { text: `${m.subject}\n${m.body}`, lang: p.data.lang });
+    notify(db, 'messaggio_ospite', `Nuovo messaggio da ${m.name}`, `${m.subject}: ${m.body.slice(0, 140)}${guestBookingLine(db, m.email)}`, '/admin/messaggi', { text: `${m.subject}\n${m.body}`, lang: p.data.lang, reply: { messageId: m.id } });
     queueEmail(db, 'richiesta_ospite', db.settings.hotel.email, { booking: null, room: null, extra: { message: `${m.name} <${m.email}>\n${m.subject}\n\n${m.body}` } });
   });
   return { ok: true };

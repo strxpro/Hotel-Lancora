@@ -9,6 +9,7 @@ import { audioName, polishTranscript, transcribe, transcriptionConfigured, voice
 import { rateLimit } from '@/server/security';
 import type { SafeUser } from '@/server/auth/guard';
 import { detectLang } from '../assistant/extras';
+import { onReplyButton, takeReplyEdit } from '../guest-reply';
 
 type TgUser = { id?: number; is_bot?: boolean; first_name?: string; username?: string };
 export type Update = {
@@ -134,6 +135,11 @@ export async function handleTelegramUpdate(update: Update): Promise<void> {
         const q = QUICK.find((x) => `q:${x.key}` === data);
         await answerCallback(cq.id, q?.label);
         if (q) await answer(chatId, q.ask, user, { group: cq.message?.chat.type !== 'private' });
+        return;
+      }
+      // a reply proposed to a guest: Invia / Modifica / Annulla
+      if (data.startsWith('rp:')) {
+        await onReplyButton(cq.id, data, user, chatId, cq.message?.message_id);
         return;
       }
       const [decision, id] = data.split(':');
@@ -271,6 +277,8 @@ export async function handleTelegramUpdate(update: Update): Promise<void> {
       await sendMessage(chatId, 'Posso leggere testo, vocali, file audio e foto. Per PDF, video o altri allegati, incolla il testo oppure invia una foto.');
       return;
     }
+    // after "Modifica" under a proposed reply: these words are the reply to the guest
+    if (!image && (await takeReplyEdit(chatId, user, text))) return;
     await answer(chatId, quickAsk(text) ?? text.replace(/^\/(?=\p{L})/u, ''), user, { group, replyTo: msg.message_id, voice, image, quoted: (msg.reply_to_message?.text ?? msg.reply_to_message?.caption)?.slice(0, 1600) });
   } catch (e) {
     console.error('[telegram] processing failed:', e instanceof Error ? e.name : 'unknown');

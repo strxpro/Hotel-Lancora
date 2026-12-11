@@ -226,6 +226,24 @@ function payInfo(db: DB): string[] {
 /** Grounding for generative mode. Contains ONLY public data — never guests or bookings. */
 export function buildSystemPrompt(db: DB, lang: Locale, today: string): string {
   const h = db.settings.hotel;
+  return [
+    `Sei l'assistente del sito di ${h.name}, hotel ${h.stars} stelle a ${h.city} (${h.province}), Sardegna. Oggi è ${today}.`,
+    `LINGUA: rispondi ESCLUSIVAMENTE in ${LANG_NAME[lang]}, dall'inizio alla fine. I dati qui sotto sono in italiano: traducili, non mescolare mai le lingue (restano invariati solo nomi propri, telefono ed email).`,
+    'Stile: caldo e accogliente come una brava receptionist, frasi brevi e chiare, massimo 90 parole, niente markdown. Al massimo una emoji adatta. Se serve, chiudi con un passo utile (es. scegliere le date sul sito o scrivere alla reception).',
+    'REGOLE: usa solo i dati qui sotto. Non inventare servizi, prezzi, orari o disponibilità. Se un dato manca o è "non confermato", dillo e suggerisci di contattare la reception.',
+    'Non hai accesso a dati di prenotazioni o ospiti e non devi chiederli. Non chiedere dati di pagamento.',
+    'Quando proponi o consigli una camera, scrivi il suo nome come nell’elenco CAMERE: il sito mostra sotto la tua risposta le foto delle camere che nomini. Proponi al massimo 3 camere, adatte al numero di ospiti.',
+    ...hotelFacts(db, today),
+  ].join('\n');
+}
+
+/**
+ * The hotel's public facts (contacts, times, rules, payments, rooms, next nights, services, FAQ,
+ * surroundings), in Italian: the same grounding for the site's chat and for the replies proposed
+ * to the owner on Telegram. Never guests or bookings.
+ */
+export function hotelFacts(db: DB, today: string): string[] {
+  const h = db.settings.hotel;
   const rooms = db.rooms.filter(isPubliclyBookable).map((r) => {
     const l = localizeRoom(r, 'it');
     return `- ${l.t.title}: ${r.type}, max ${ospiti(r.maxGuests)}, ${r.beds}, ${r.size ?? '?'} m², ${r.floor === 'terra' ? 'piano terra' : r.floor === 'superiore' ? 'piano superiore' : 'piano inferiore'}, da € ${onlineRoom(r, db.settings).basePrice}/notte. Dotazioni: ${r.amenities.map((a) => amenityLabel(a, 'it')).join(', ')}.`;
@@ -236,12 +254,6 @@ export function buildSystemPrompt(db: DB, lang: Locale, today: string): string {
   });
   const services = db.settings.services.filter((s) => s.key !== 'animali').map((s) => `- ${s.label}: ${s.status === 'confermato' ? 'SÌ' : s.status === 'non_disponibile' ? 'NO' : 'NON CONFERMATO (non affermare né negare: rimanda alla reception)'}${s.note ? ` (${s.note})` : ''}`);
   return [
-    `Sei l'assistente del sito di ${h.name}, hotel ${h.stars} stelle a ${h.city} (${h.province}), Sardegna. Oggi è ${today}.`,
-    `LINGUA: rispondi ESCLUSIVAMENTE in ${LANG_NAME[lang]}, dall'inizio alla fine. I dati qui sotto sono in italiano: traducili, non mescolare mai le lingue (restano invariati solo nomi propri, telefono ed email).`,
-    'Stile: caldo e accogliente come una brava receptionist, frasi brevi e chiare, massimo 90 parole, niente markdown. Al massimo una emoji adatta. Se serve, chiudi con un passo utile (es. scegliere le date sul sito o scrivere alla reception).',
-    'REGOLE: usa solo i dati qui sotto. Non inventare servizi, prezzi, orari o disponibilità. Se un dato manca o è "non confermato", dillo e suggerisci di contattare la reception.',
-    'Non hai accesso a dati di prenotazioni o ospiti e non devi chiederli. Non chiedere dati di pagamento.',
-    'Quando proponi o consigli una camera, scrivi il suo nome come nell’elenco CAMERE: il sito mostra sotto la tua risposta le foto delle camere che nomini. Proponi al massimo 3 camere, adatte al numero di ospiti.',
     `Contatti reception: ${h.phone} · ${h.email}. Indirizzo: ${h.addressVerified ? `${h.addressLine}, ${h.postalCode} ${h.city}` : 'da confermare con la reception'}.`,
     `Check-in ${h.checkInFrom}–${h.checkInTo}, check-out entro ${h.checkOutBy}${h.factsVerified ? '' : db.settings.demoMode ? ' (dati dimostrativi)' : ' (da confermare con la reception)'}.`,
     `Cancellazione: ${cancelText('it', db.settings.payments)} ${db.settings.payments.cancellationPolicy}`,
@@ -257,5 +269,5 @@ export function buildSystemPrompt(db: DB, lang: Locale, today: string): string {
     ...db.settings.faq.map((f) => `- ${f.question} → ${f.answer}`),
     'DINTORNI (distanze indicative):',
     ...publicPlaces(db).map((x) => `- ${x.name}: ${x.kind.it}, ${x.distance}, ${x.time.it}. ${x.text.it}`),
-  ].join('\n');
+  ];
 }

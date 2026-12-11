@@ -25,6 +25,8 @@ export interface EmailContext {
     checkIn?: string; checkOut?: string; total?: number; kind?: 'dates' | 'free_cancel';
     /** refund: back on the card it was paid with, given back by hand (cash, transfer), or both; and which card */
     refundVia?: 'card' | 'hand' | 'mixed'; card?: string;
+    /** risposta_ospite: the guest's own subject and message, quoted under the answer */
+    subject?: string; original?: string;
     /** avviso_hotel: the notice the panel and Telegram got, by e-mail to the hotel */
     notice?: { kind: keyof typeof NOTICE_HEADING; title: string; body: string; href: string | null };
   };
@@ -366,6 +368,9 @@ export function finishUrl(b: Booking, room: Room | null, lang: Locale): string {
 const fmtDeadline = (iso: string, lang: Locale) =>
   new Intl.DateTimeFormat(intlLocale(lang), { timeZone: HOTEL_TZ, weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
+const OUR_REPLY: Record<Locale, string> = { it: 'La nostra risposta', en: 'Our reply', pl: 'Nasza odpowiedź', de: 'Unsere Antwort', fr: 'Notre réponse', es: 'Nuestra respuesta' };
+const YOUR_MESSAGE: Record<Locale, string> = { it: 'Il suo messaggio', en: 'Your message', pl: 'Twoja wiadomość', de: 'Ihre Nachricht', fr: 'Votre message', es: 'Su mensaje' };
+
 /** The owner's own words, kept as written (line breaks included). */
 const quote = (text: string) => `<div style="margin:18px 0 20px;padding:16px 18px;background:#FFFFFF;border-left:3px solid #B69562;font-size:15px;line-height:1.7;color:#242B2D;">${esc(text).replace(/\n/g, '<br>')}</div>`;
 
@@ -544,6 +549,15 @@ export function renderEmail(template: EmailTemplate, ctx: EmailContext): Rendere
       cta = { label: 'Apri nel pannello', href: `${appUrl()}${n?.href ?? (b ? `/admin/prenotazioni?id=${b.id}` : '/admin/prenotazioni')}` };
       break;
     }
+    case 'risposta_ospite': {
+      // the answer as the hotel wrote it (greeting and signature included), then what the guest asked
+      const asked = (extra?.subject ?? '').trim();
+      subject = `Re: ${asked || settings.hotel.name}`.slice(0, 160);
+      title = OUR_REPLY[lang];
+      body = (extra?.message ?? '').trim().split(/\n{2,}/).map((para) => p(esc(para).replace(/\n/g, '<br>'))).join('');
+      if (extra?.original?.trim()) body += `<p style="margin:26px 0 0;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#6B7376;">${esc(YOUR_MESSAGE[lang])}</p>` + quote(extra.original.trim().slice(0, 2000));
+      break;
+    }
     case 'richiesta_ospite':
       subject = `Nuova richiesta ospite${b ? ` · ${b.code}` : ''}`;
       title = 'Nuova richiesta dal sito';
@@ -572,6 +586,7 @@ export const TEMPLATE_LABELS: Record<EmailTemplate, string> = {
   carta_da_aggiornare: 'Richiesta di una nuova carta',
   richiesta_modifica: 'Proposta di nuove date',
   risposta_modifica: 'Richiesta dell’ospite non accettata',
+  risposta_ospite: 'Risposta a un messaggio dal sito',
   campagna: 'Campagna email',
   prenotazione_da_finire: 'Prenotazione da finire (pagamento non concluso)',
   avviso_hotel: 'Avviso all’hotel (nuova prenotazione o cancellazione)',

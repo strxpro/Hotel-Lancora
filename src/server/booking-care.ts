@@ -443,7 +443,7 @@ export function postMessage(bookingId: string, sender: 'guest' | 'hotel', body: 
       for (const x of db.messages) if (x.bookingId === b.id && (x.sender ?? 'guest') === 'guest') x.read = true;
       audit(db, actor, 'guest_message', 'booking', b.id, `${b.code} · messaggio all’ospite`);
     } else {
-      notify(db, 'messaggio_ospite', `Messaggio · ${b.code}`, `${guestName(b)}: ${text.slice(0, 200)}`, `/admin/prenotazioni?id=${b.id}`, { text, lang: b.guest.lang });
+      notify(db, 'messaggio_ospite', `Messaggio · ${b.code}`, `${guestName(b)}: ${text.slice(0, 200)}`, `/admin/prenotazioni?id=${b.id}`, { text, lang: b.guest.lang, reply: { messageId: m.id } });
     }
     return m;
   });
