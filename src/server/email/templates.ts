@@ -27,6 +27,8 @@ export interface EmailContext {
     refundVia?: 'card' | 'hand' | 'mixed'; card?: string;
     /** risposta_ospite: the guest's own subject and message, quoted under the answer */
     subject?: string; original?: string;
+    /** messaggio_ricevuto: the first name to greet (only a plain name, else the polite greeting) */
+    name?: string;
     /** avviso_hotel: the notice the panel and Telegram got, by e-mail to the hotel */
     notice?: { kind: keyof typeof NOTICE_HEADING; title: string; body: string; href: string | null };
   };
@@ -368,6 +370,58 @@ export function finishUrl(b: Booking, room: Room | null, lang: Locale): string {
 const fmtDeadline = (iso: string, lang: Locale) =>
   new Intl.DateTimeFormat(intlLocale(lang), { timeZone: HOTEL_TZ, weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
+/** messaggio_ricevuto: the automatic "message received" to whoever writes from the contact page. */
+const RECEIVED: Record<Locale, { subject: string; title: string; hello: string; anon: string; body: string; meanwhile: string; links: [string, string, string]; urgent: string; whatsapp: string; auto: string; safety: string; bye: string; team: string; cta: string }> = {
+  it: {
+    subject: 'Abbiamo ricevuto il suo messaggio · {hotel}', title: 'Grazie per averci scritto', hello: 'Gentile {name},', anon: 'Gentile ospite,',
+    body: 'grazie per aver contattato {hotel}. Abbiamo ricevuto il suo messaggio: le risponderemo al più presto.',
+    meanwhile: 'Nel frattempo, ecco alcune pagine che potrebbero esserle utili:',
+    links: ['Le camere, con foto e servizi', 'Cosa fare a Santa Teresa Gallura e dintorni', 'Ha già prenotato? La sua area ospite'],
+    urgent: 'Se la richiesta è urgente, ci chiami al {phone}', whatsapp: 'o ci scriva su WhatsApp', auto: 'Questa è una conferma automatica: le risponderà una persona del nostro staff.',
+    safety: 'Per la sua sicurezza: non le chiederemo mai i dati della carta per email.', bye: 'A presto,', team: 'Lo staff di {hotel}', cta: 'Verifichi la disponibilità',
+  },
+  en: {
+    subject: 'We have received your message · {hotel}', title: 'Thank you for writing to us', hello: 'Dear {name},', anon: 'Dear guest,',
+    body: 'Thank you for contacting {hotel}. We have received your message and will get back to you as soon as possible.',
+    meanwhile: 'In the meantime, you may find these pages useful:',
+    links: ['Our rooms, with photos and amenities', 'Things to do in and around Santa Teresa Gallura', 'Already booked? Your guest area'],
+    urgent: 'If your request is urgent, please call us on {phone}', whatsapp: 'or message us on WhatsApp', auto: 'This is an automatic confirmation: a member of our team will reply to you personally.',
+    safety: 'For your security: we will never ask for your card details by email.', bye: 'Kind regards,', team: 'The {hotel} team', cta: 'Check availability',
+  },
+  pl: {
+    subject: 'Otrzymaliśmy Twoją wiadomość · {hotel}', title: 'Dziękujemy za wiadomość', hello: 'Dzień dobry, {name}!', anon: 'Dzień dobry!',
+    body: 'Dziękujemy za kontakt. Otrzymaliśmy Twoją wiadomość i odpowiemy najszybciej, jak to możliwe.',
+    meanwhile: 'W międzyczasie te strony mogą się przydać:',
+    links: ['Nasze pokoje: zdjęcia i udogodnienia', 'Co robić w Santa Teresa Gallura i okolicy', 'Masz już rezerwację? Twoja strefa gościa'],
+    urgent: 'Jeśli sprawa jest pilna, zadzwoń do nas: {phone}', whatsapp: 'albo napisz na WhatsAppie', auto: 'To automatyczne potwierdzenie: odpowie Ci osobiście ktoś z naszego zespołu.',
+    safety: 'Dla Twojego bezpieczeństwa: nigdy nie poprosimy o dane karty e-mailem.', bye: 'Pozdrawiamy serdecznie,', team: '{hotel}', cta: 'Sprawdź dostępność',
+  },
+  de: {
+    subject: 'Wir haben Ihre Nachricht erhalten · {hotel}', title: 'Vielen Dank für Ihre Nachricht', hello: 'Guten Tag {name},', anon: 'Guten Tag,',
+    body: 'vielen Dank, dass Sie {hotel} kontaktiert haben. Wir haben Ihre Nachricht erhalten und antworten Ihnen so schnell wie möglich.',
+    meanwhile: 'In der Zwischenzeit finden Sie hier einige nützliche Seiten:',
+    links: ['Unsere Zimmer mit Fotos und Ausstattung', 'Erlebnisse in Santa Teresa Gallura und Umgebung', 'Schon gebucht? Ihr Gästebereich'],
+    urgent: 'Ist Ihr Anliegen dringend, rufen Sie uns bitte an: {phone}', whatsapp: 'oder schreiben Sie uns auf WhatsApp', auto: 'Dies ist eine automatische Bestätigung: Ein Mitglied unseres Teams antwortet Ihnen persönlich.',
+    safety: 'Zu Ihrer Sicherheit: Wir fragen niemals per E-Mail nach Ihren Kartendaten.', bye: 'Herzliche Grüße,', team: 'Ihr Team vom {hotel}', cta: 'Verfügbarkeit prüfen',
+  },
+  fr: {
+    subject: 'Nous avons bien reçu votre message · {hotel}', title: 'Merci pour votre message', hello: 'Bonjour {name},', anon: 'Bonjour,',
+    body: 'Merci d’avoir contacté {hotel}. Nous avons bien reçu votre message et nous vous répondrons dans les meilleurs délais.',
+    meanwhile: 'En attendant, ces pages pourraient vous être utiles :',
+    links: ['Nos chambres, avec photos et équipements', 'Que faire à Santa Teresa Gallura et aux alentours', 'Déjà réservé ? Votre espace client'],
+    urgent: 'Si votre demande est urgente, appelez-nous au {phone}', whatsapp: 'ou écrivez-nous sur WhatsApp', auto: 'Ceci est une confirmation automatique : un membre de notre équipe vous répondra personnellement.',
+    safety: 'Pour votre sécurité : nous ne vous demanderons jamais vos coordonnées bancaires par e-mail.', bye: 'À bientôt,', team: 'L’équipe {hotel}', cta: 'Voir les disponibilités',
+  },
+  es: {
+    subject: 'Hemos recibido su mensaje · {hotel}', title: 'Gracias por escribirnos', hello: 'Hola, {name}:', anon: 'Estimado/a huésped:',
+    body: 'Gracias por contactar con {hotel}. Hemos recibido su mensaje y le responderemos lo antes posible.',
+    meanwhile: 'Mientras tanto, estas páginas pueden serle útiles:',
+    links: ['Nuestras habitaciones, con fotos y servicios', 'Qué hacer en Santa Teresa Gallura y alrededores', '¿Ya ha reservado? Su área de huésped'],
+    urgent: 'Si su consulta es urgente, llámenos al {phone}', whatsapp: 'o escríbanos por WhatsApp', auto: 'Esta es una confirmación automática: una persona de nuestro equipo le responderá personalmente.',
+    safety: 'Por su seguridad: nunca le pediremos los datos de su tarjeta por email.', bye: 'Un cordial saludo,', team: 'El equipo de {hotel}', cta: 'Consultar disponibilidad',
+  },
+};
+
 const OUR_REPLY: Record<Locale, string> = { it: 'La nostra risposta', en: 'Our reply', pl: 'Nasza odpowiedź', de: 'Unsere Antwort', fr: 'Notre réponse', es: 'Nuestra respuesta' };
 const YOUR_MESSAGE: Record<Locale, string> = { it: 'Il suo messaggio', en: 'Your message', pl: 'Twoja wiadomość', de: 'Ihre Nachricht', fr: 'Votre message', es: 'Su mensaje' };
 
@@ -558,6 +612,41 @@ export function renderEmail(template: EmailTemplate, ctx: EmailContext): Rendere
       if (extra?.original?.trim()) body += `<p style="margin:26px 0 0;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#6B7376;">${esc(YOUR_MESSAGE[lang])}</p>` + quote(extra.original.trim().slice(0, 2000));
       break;
     }
+    case 'messaggio_ricevuto': {
+      const L = RECEIVED[lang];
+      const h = settings.hotel;
+      const hotel = esc(h.name);
+      subject = fillIn(L.subject, { hotel: h.name });
+      title = L.title;
+      // a plain first name only (letters): never words or links someone typed in the name field
+      const words = (extra?.name ?? '').trim().split(/\s+/);
+      const plain = words.length <= 4 && words.every((w) => /^\p{L}[\p{L}'’.-]{0,29}$/u.test(w)) && /^\p{L}[\p{L}'’-]{1,29}$/u.test(words[0] ?? '');
+      const hello = plain ? fillIn(esc(L.hello), { name: esc(words[0]!) }) : esc(L.anon);
+      const link = (href: string, label: string) => `<a href="${esc(href)}" style="color:#10283D;text-decoration:underline;text-underline-offset:3px;">${esc(label)}</a>`;
+      const pages: [string, string][] = [
+        [siteUrl(lang, '/camere'), L.links[0]],
+        [siteUrl(lang, '/esperienze'), L.links[1]],
+        [siteUrl(lang, '/area-ospite'), L.links[2]],
+      ];
+      // dates and prices: the button under the pages (before the greetings, not after the small print)
+      const book = `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 0 26px;"><tr><td style="background:#10283D;border-radius:999px;"><a href="${esc(siteUrl(lang, '/prenotazione'))}" style="display:inline-block;padding:14px 26px;color:#F8F5EE;text-decoration:none;font-size:13px;letter-spacing:2px;text-transform:uppercase;font-family:Arial,sans-serif;">${esc(L.cta)}</a></td></tr></table>`;
+      const list = `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:4px 0 22px;">${pages.map(([href, label]) => `<tr><td style="padding:5px 10px 5px 0;color:#B69562;font-size:15px;vertical-align:top;">→</td><td style="padding:5px 0;font-size:15px;line-height:1.5;">${link(href, label)}</td></tr>`).join('')}</table>`;
+      const phone = h.phone.trim();
+      const wa = (h.whatsapp ?? '').replace(/[^\d]/g, '');
+      const urgent = phone
+        ? p(`${fillIn(esc(L.urgent), { phone: link(`tel:${phone.replace(/[^\d+]/g, '')}`, phone) })}${wa ? ` ${link(`https://wa.me/${wa}`, L.whatsapp)}` : ''}.`)
+        : '';
+      body =
+        p(hello) +
+        p(fillIn(esc(L.body), { hotel })) +
+        p(esc(L.meanwhile)) +
+        list +
+        book +
+        urgent +
+        p(`${esc(L.bye)}<br>${fillIn(esc(L.team), { hotel })}`) +
+        `<p style="font-size:12px;line-height:1.6;margin:22px 0 8px;color:#6B7376;">${esc(L.auto)}<br>${esc(L.safety)}</p>`;
+      break;
+    }
     case 'richiesta_ospite':
       subject = `Nuova richiesta ospite${b ? ` · ${b.code}` : ''}`;
       title = 'Nuova richiesta dal sito';
@@ -566,7 +655,7 @@ export function renderEmail(template: EmailTemplate, ctx: EmailContext): Rendere
   }
 
   const html = layout(settings, lang, subject, title, body, cta);
-  const text = `${title}\n\n${body.replace(/<br\s*\/?>/g, '\n').replace(/<\/(p|tr)>/g, '\n').replace(/<[^>]+>/g, ' ').replace(/[ \t]+/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim()}${cta ? `\n\n${cta.label}: ${cta.href}` : ''}`;
+  const text = `${title}\n\n${body.replace(/<a href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g, (_m, href: string, label: string) => (href.startsWith('tel:') ? label : `${label}: ${href}`)).replace(/<br\s*\/?>/g, '\n').replace(/<\/(p|tr)>/g, '\n').replace(/<[^>]+>/g, ' ').replace(/[ \t]+/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim()}${cta ? `\n\n${cta.label}: ${cta.href}` : ''}`;
   return { subject, html, text, lang };
 }
 
@@ -587,6 +676,7 @@ export const TEMPLATE_LABELS: Record<EmailTemplate, string> = {
   richiesta_modifica: 'Proposta di nuove date',
   risposta_modifica: 'Richiesta dell’ospite non accettata',
   risposta_ospite: 'Risposta a un messaggio dal sito',
+  messaggio_ricevuto: 'Messaggio ricevuto (automatica, a chi scrive dal sito)',
   campagna: 'Campagna email',
   prenotazione_da_finire: 'Prenotazione da finire (pagamento non concluso)',
   avviso_hotel: 'Avviso all’hotel (nuova prenotazione o cancellazione)',

@@ -4,6 +4,7 @@ import { headers } from 'next/headers';
 import { mutate, newId } from '@/server/db/store';
 import { guestBookingLine, notify, queueEmail } from '@/server/events';
 import { clean, ipOf, rateLimit } from '@/server/security';
+import { acknowledgeContact } from '@/server/contact-ack';
 import { LOCALES } from '@/lib/types';
 
 const Contact = z.object({
@@ -25,8 +26,10 @@ export async function sendContact(raw: unknown): Promise<{ ok: boolean; error?: 
   mutate((db) => {
     const m = { id: newId('m-'), bookingId: null, name: clean(p.data.name, 80), email: p.data.email.toLowerCase(), subject: clean(p.data.subject, 120) || 'Richiesta dal sito', body: clean(p.data.message, 2000), source: 'contatti' as const, read: false, createdAt: new Date().toISOString() };
     db.messages.unshift(m);
+    // to the guest at once: message received, we answer soon, the useful pages (in the language of the page)
+    const acked = acknowledgeContact(db, m, p.data.lang ?? 'it');
     // the latest booking of whoever wrote, under the message (status, money, whether the confirmation left)
-    notify(db, 'messaggio_ospite', `Nuovo messaggio da ${m.name}`, `${m.subject}: ${m.body.slice(0, 140)}${guestBookingLine(db, m.email)}`, '/admin/messaggi', { text: `${m.subject}\n${m.body}`, lang: p.data.lang, reply: { messageId: m.id } });
+    notify(db, 'messaggio_ospite', `Nuovo messaggio da ${m.name}`, `${m.subject}: ${m.body.slice(0, 140)}${guestBookingLine(db, m.email)}${acked ? '\nAll’ospite è partita la conferma automatica di ricezione' : ''}`, '/admin/messaggi', { text: `${m.subject}\n${m.body}`, lang: p.data.lang, reply: { messageId: m.id } });
     queueEmail(db, 'richiesta_ospite', db.settings.hotel.email, { booking: null, room: null, extra: { message: `${m.name} <${m.email}>\n${m.subject}\n\n${m.body}` } });
   });
   return { ok: true };
